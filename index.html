@@ -152,7 +152,6 @@
         </div>
     </div>
 </div>
-
 <script>
     const STORAGE_KEY = 'kali_life_binary_v1';
 
@@ -182,23 +181,33 @@
         render();
     }
 
-    // রিকার্সিভলি ডাউনলাইন সেলস যোগ করা (শুধুমাত্র নিচের লেভেল)
+    // রিকার্সিভলি ডাউনলাইন সেলস যোগ করা
     function getSubtreeSales(memberId) {
         if (!memberId || !state.members[memberId]) return 0;
         const m = state.members[memberId];
         return m.personalSales + getSubtreeSales(m.left) + getSubtreeSales(m.right);
     }
 
+    // সবচেয়ে বড় ID নাম্বার বের করে পরের ID বানানো
+    function getNextId() {
+        let maxNum = 1000;
+        Object.keys(state.members).forEach(id => {
+            const num = parseInt(id.replace('KL-', ''), 10);
+            if (!isNaN(num) && num > maxNum) maxNum = num;
+        });
+        return 'KL-' + (maxNum + 1);
+    }
+
     function render() {
         const current = state.members[currentViewId];
         if (!current) return;
 
-        document.getElementById('activeMemberBadge').innerText = `ID: ${current.id} (${current.name})`;
+        document.getElementById('activeMemberBadge').innerText = `ID: \( {current.id} ( \){current.name})`;
 
         const leftTotal = getSubtreeSales(current.left);
         const rightTotal = getSubtreeSales(current.right);
         const matchedVolume = Math.min(leftTotal, rightTotal);
-        const bonus = Math.floor(matchedVolume * 0.10); // ১০% ম্যাচিং কমিশন
+        const bonus = Math.floor(matchedVolume * 0.10);
         const availableWallet = Math.max(0, bonus - current.walletUsed);
 
         document.getElementById('leftSales').innerText = `₹${leftTotal.toLocaleString('en-IN')}`;
@@ -213,7 +222,7 @@
         document.getElementById('treeContainer').innerHTML = `
             <div class="node">
                 <div class="node-title">${current.name}</div>
-                <div class="node-sub">${current.id} | নিজস্ব: ₹${current.personalSales}</div>
+                <div class="node-sub">\( {current.id} | নিজস্ব: ₹ \){current.personalSales}</div>
             </div>
             <div class="connector"></div>
             <div class="branch-line"></div>
@@ -223,7 +232,7 @@
                     ${leftNode ? `
                         <div class="node" onclick="inspectMember('${leftNode.id}')">
                             <div class="node-title">${leftNode.name}</div>
-                            <div class="node-sub">${leftNode.id} | টিম সেলস: ₹${leftTotal}</div>
+                            <div class="node-sub">\( {leftNode.id} | টিম সেলস: ₹ \){leftTotal}</div>
                         </div>
                     ` : `
                         <div class="node empty">
@@ -237,7 +246,7 @@
                     ${rightNode ? `
                         <div class="node" onclick="inspectMember('${rightNode.id}')">
                             <div class="node-title">${rightNode.name}</div>
-                            <div class="node-sub">${rightNode.id} | টিম সেলস: ₹${rightTotal}</div>
+                            <div class="node-sub">\( {rightNode.id} | টিম সেলস: ₹ \){rightTotal}</div>
                         </div>
                     ` : `
                         <div class="node empty">
@@ -294,7 +303,7 @@
 
         if (!name) return alert('মেম্বারের নাম লিখুন');
 
-        const newId = 'KL-' + (1001 + Object.keys(state.members).length);
+        const newId = getNextId();
         const slot = findAvailableSlot(currentViewId, side);
 
         state.members[newId] = {
@@ -309,7 +318,7 @@
 
         state.ledger.unshift({
             date: new Date().toLocaleDateString('bn-IN'),
-            desc: `নতুন মেম্বার: ${name} (${side === 'L' ? 'Left' : 'Right'})`,
+            desc: `নতুন মেম্বার: \( {name} ( \){side === 'L' ? 'Left' : 'Right'})`,
             amount: `+₹${amount}`
         });
 
@@ -354,5 +363,4 @@
     render();
 </script>
 </body>
-  </html>
-  
+</html>
