@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kali Life Ecosystem - Binary & Wallet Network</title>
+    <style>
+        :root {
+            --primary: #1b5e20;
+            --primary-light: #4caf50;
+            --bg: #f4f7f5;
+            --card: #ffffff;
+            --text: #1f2937;
+            --border: #d1d5db;
+            --accent: #f59e0b;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { margin: 0; background: var(--bg); color: var(--text); padding: 12px; }
+        .container { max-width: 900px; margin: 0 auto; }
+        header {
+            background: linear-gradient(135deg, var(--primary), var(--primary-light));
+            color: white; padding: 16px; border-radius: 12px; margin-bottom: 16px;
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+        }
+        header h1 { margin: 0; font-size: 1.25rem; }
+        .badge { background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 20px; font-size: 0.85rem; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+        .stat-card {
+            background: var(--card); padding: 14px; border-radius: 10px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.06); border-left: 4px solid var(--primary);
+        }
+        .stat-card small { color: #6b7280; display: block; font-size: 0.8rem; }
+        .stat-card strong { font-size: 1.3rem; color: var(--primary); display: block; margin-top: 4px; }
+        .card {
+            background: var(--card); padding: 16px; border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 16px;
+        }
+        .card h2 { margin-top: 0; font-size: 1.1rem; color: var(--primary); border-bottom: 1px solid #eee; padding-bottom: 8px; }
+        .tree-box {
+            display: flex; flex-direction: column; align-items: center; padding: 10px 0; overflow-x: auto;
+        }
+        .node {
+            background: #e8f5e9; border: 2px solid var(--primary); border-radius: 10px;
+            padding: 10px 16px; text-align: center; min-width: 150px; cursor: pointer; transition: 0.2s;
+        }
+        .node:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .node.empty { background: #f9fafb; border: 2px dashed #9ca3af; color: #6b7280; }
+        .node-title { font-weight: bold; font-size: 0.95rem; }
+        .node-sub { font-size: 0.78rem; color: #374151; margin-top: 3px; }
+        .connector { width: 2px; height: 20px; background: var(--primary); }
+        .branch-line { width: 55%; height: 2px; background: var(--primary); }
+        .children { display: flex; justify-content: space-around; width: 100%; gap: 12px; margin-top: 0; }
+        .child-col { display: flex; flex-direction: column; align-items: center; flex: 1; }
+        .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 10px; }
+        input, select, button {
+            padding: 10px; border-radius: 8px; border: 1px solid var(--border); font-size: 0.95rem; width: 100%;
+        }
+        button {
+            background: var(--primary); color: white; border: none; font-weight: bold; cursor: pointer;
+        }
+        button:hover { background: #144718; }
+        button.secondary { background: var(--accent); color: #111; }
+        button.outline { background: transparent; border: 1px solid var(--primary); color: var(--primary); }
+        table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+        th, td { padding: 8px; text-align: left; border-bottom: 1px solid #eee; }
+        th { background: #f3f4f6; }
+        .alert { background: #fef3c7; color: #92400e; padding: 10px; border-radius: 8px; font-size: 0.85rem; margin-bottom: 12px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div>
+            <h1>🌿 Kali Life Ecosystem</h1>
+            <small>Binary Downline, Sales & Wallet Module</small>
+        </div>
+        <div class="badge" id="activeMemberBadge">ID: KL-1001</div>
+    </header>
+
+    <div class="alert" id="infoBanner">
+        নোট: এখানে শুধুমাত্র আপনার নিচের (Downline) মেম্বার ও সেলস ভলিউম দেখা যাবে।
+    </div>
+
+    <!-- Summary Metrics -->
+    <div class="grid">
+        <div class="stat-card">
+            <small>Left Leg Sales (বাম পাশ)</small>
+            <strong id="leftSales">₹0</strong>
+        </div>
+        <div class="stat-card">
+            <small>Right Leg Sales (ডান পাশ)</small>
+            <strong id="rightSales">₹0</strong>
+        </div>
+        <div class="stat-card">
+            <small>Matching Bonus (10%)</small>
+            <strong id="matchingBonus">₹0</strong>
+        </div>
+        <div class="stat-card" style="border-left-color: var(--accent);">
+            <small>Wallet Balance (ওয়ালেট)</small>
+            <strong id="walletBalance" style="color: #b45309;">₹0</strong>
+        </div>
+    </div>
+
+    <!-- Downline Binary Tree View -->
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h2>ডাউনলাইন বাইনারি ট্রি (Downline Tree)</h2>
+            <button class="outline" style="width:auto; padding:6px 12px;" onclick="resetToRoot()">Root ID-তে ফিরুন</button>
+        </div>
+        <div class="tree-box" id="treeContainer"></div>
+    </div>
+
+    <!-- Add Downline Member -->
+    <div class="card">
+        <h2>নতুন মেম্বার যুক্ত করুন (Downline Entry)</h2>
+        <div class="form-row">
+            <input type="text" id="newMemberName" placeholder="মেম্বারের নাম (যেমন: সুমন দাস)">
+            <select id="newMemberSide">
+                <option value="L">Left Leg (বাম দিকে)</option>
+                <option value="R">Right Leg (ডান দিকে)</option>
+            </select>
+            <input type="number" id="initialPurchase" placeholder="প্রথম কেনাকাটা (₹)" value="1000">
+        </div>
+        <button onclick="addDownlineMember()">মেম্বার ও সেলস যুক্ত করুন</button>
+    </div>
+
+    <!-- Wallet Repeat Order -->
+    <div class="card">
+        <h2>ওয়ালেট ব্যালেন্স থেকে রিপিট অর্ডার</h2>
+        <div class="form-row">
+            <input type="text" id="productName" placeholder="প্রোডাক্টের নাম (যেমন: Cast Iron কড়াই / জৈব সার)">
+            <input type="number" id="orderAmount" placeholder="অর্ডার মূল্য (₹)">
+        </div>
+        <button class="secondary" onclick="placeWalletOrder()">ওয়ালেট থেকে অর্ডার কনফার্ম করুন</button>
+    </div>
+
+    <!-- Ledger History -->
+    <div class="card">
+        <h2>সেলস ও ওয়ালেট লেজার (Ledger)</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>তারিখ</th>
+                    <th>বিবরণ</th>
+                    <th>পরিমাণ</th>
+                </tr>
+            </thead>
+            <tbody id="ledgerBody"></tbody>
+        </table>
+        <div style="margin-top:12px; text-align:right;">
+            <button class="outline" style="width:auto; font-size:0.8rem;" onclick="clearDemoData()">রিসেট ডাটা</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const STORAGE_KEY = 'kali_life_binary_v1';
+
+    const defaultData = {
+        rootId: 'KL-1001',
+        members: {
+            'KL-1001': { id: 'KL-1001', name: 'Kali Life Main', left: 'KL-1002', right: 'KL-1003', personalSales: 2500, walletUsed: 0 },
+            'KL-1002': { id: 'KL-1002', name: 'রাহুল বর্মণ (Left)', left: null, right: null, personalSales: 1500, walletUsed: 0 },
+            'KL-1003': { id: 'KL-1003', name: 'অনিতা রায় (Right)', left: null, right: null, personalSales: 1200, walletUsed: 0 }
+        },
+        ledger: [
+            { date: new Date().toLocaleDateString('bn-IN'), desc: 'প্রাথমিক সেলস এন্ট্রি (KL-1002)', amount: '+₹1,500' },
+            { date: new Date().toLocaleDateString('bn-IN'), desc: 'প্রাথমিক সেলস এন্ট্রি (KL-1003)', amount: '+₹1,200' }
+        ]
+    };
+
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaultData;
+
+    // URL Parameter (?member=KL-1002) চেক করা
+    const urlParams = new URLSearchParams(window.location.search);
+    let currentViewId = urlParams.get('member') && state.members[urlParams.get('member')]
+        ? urlParams.get('member')
+        : state.rootId;
+
+    function saveState() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        render();
+    }
+
+    // রিকার্সিভলি ডাউনলাইন সেলস যোগ করা (শুধুমাত্র নিচের লেভেল)
+    function getSubtreeSales(memberId) {
+        if (!memberId || !state.members[memberId]) return 0;
+        const m = state.members[memberId];
+        return m.personalSales + getSubtreeSales(m.left) + getSubtreeSales(m.right);
+    }
+
+    function render() {
+        const current = state.members[currentViewId];
+        if (!current) return;
+
+        document.getElementById('activeMemberBadge').innerText = `ID: ${current.id} (${current.name})`;
+
+        const leftTotal = getSubtreeSales(current.left);
+        const rightTotal = getSubtreeSales(current.right);
+        const matchedVolume = Math.min(leftTotal, rightTotal);
+        const bonus = Math.floor(matchedVolume * 0.10); // ১০% ম্যাচিং কমিশন
+        const availableWallet = Math.max(0, bonus - current.walletUsed);
+
+        document.getElementById('leftSales').innerText = `₹${leftTotal.toLocaleString('en-IN')}`;
+        document.getElementById('rightSales').innerText = `₹${rightTotal.toLocaleString('en-IN')}`;
+        document.getElementById('matchingBonus').innerText = `₹${bonus.toLocaleString('en-IN')}`;
+        document.getElementById('walletBalance').innerText = `₹${availableWallet.toLocaleString('en-IN')}`;
+
+        // ট্রি রেন্ডার
+        const leftNode = current.left ? state.members[current.left] : null;
+        const rightNode = current.right ? state.members[current.right] : null;
+
+        document.getElementById('treeContainer').innerHTML = `
+            <div class="node">
+                <div class="node-title">${current.name}</div>
+                <div class="node-sub">${current.id} | নিজস্ব: ₹${current.personalSales}</div>
+            </div>
+            <div class="connector"></div>
+            <div class="branch-line"></div>
+            <div class="children">
+                <div class="child-col">
+                    <div class="connector"></div>
+                    ${leftNode ? `
+                        <div class="node" onclick="inspectMember('${leftNode.id}')">
+                            <div class="node-title">${leftNode.name}</div>
+                            <div class="node-sub">${leftNode.id} | টিম সেলস: ₹${leftTotal}</div>
+                        </div>
+                    ` : `
+                        <div class="node empty">
+                            <div class="node-title">খালি (Left)</div>
+                            <div class="node-sub">নতুন মেম্বার যোগ করুন</div>
+                        </div>
+                    `}
+                </div>
+                <div class="child-col">
+                    <div class="connector"></div>
+                    ${rightNode ? `
+                        <div class="node" onclick="inspectMember('${rightNode.id}')">
+                            <div class="node-title">${rightNode.name}</div>
+                            <div class="node-sub">${rightNode.id} | টিম সেলস: ₹${rightTotal}</div>
+                        </div>
+                    ` : `
+                        <div class="node empty">
+                            <div class="node-title">খালি (Right)</div>
+                            <div class="node-sub">নতুন মেম্বার যোগ করুন</div>
+                        </div>
+                    `}
+                </div>
+            </div>
+        `;
+
+        // লেজার রেন্ডার
+        document.getElementById('ledgerBody').innerHTML = state.ledger.map(item => `
+            <tr>
+                <td>${item.date}</td>
+                <td>${item.desc}</td>
+                <td><strong>${item.amount}</strong></td>
+            </tr>
+        `).join('');
+    }
+
+    function inspectMember(id) {
+        if (state.members[id]) {
+            currentViewId = id;
+            render();
+        }
+    }
+
+    function resetToRoot() {
+        currentViewId = state.rootId;
+        render();
+    }
+
+    // স্পিলওভার সহ নিচের খালি জায়গায় মেম্বার বসানো
+    function findAvailableSlot(parentId, side) {
+        let curr = state.members[parentId];
+        if (side === 'L') {
+            if (!curr.left) return { parent: parentId, pos: 'left' };
+            let walker = state.members[curr.left];
+            while (walker.left) walker = state.members[walker.left];
+            return { parent: walker.id, pos: 'left' };
+        } else {
+            if (!curr.right) return { parent: parentId, pos: 'right' };
+            let walker = state.members[curr.right];
+            while (walker.right) walker = state.members[walker.right];
+            return { parent: walker.id, pos: 'right' };
+        }
+    }
+
+    function addDownlineMember() {
+        const name = document.getElementById('newMemberName').value.trim();
+        const side = document.getElementById('newMemberSide').value;
+        const amount = parseInt(document.getElementById('initialPurchase').value) || 0;
+
+        if (!name) return alert('মেম্বারের নাম লিখুন');
+
+        const newId = 'KL-' + (1001 + Object.keys(state.members).length);
+        const slot = findAvailableSlot(currentViewId, side);
+
+        state.members[newId] = {
+            id: newId,
+            name: name,
+            left: null,
+            right: null,
+            personalSales: amount,
+            walletUsed: 0
+        };
+        state.members[slot.parent][slot.pos] = newId;
+
+        state.ledger.unshift({
+            date: new Date().toLocaleDateString('bn-IN'),
+            desc: `নতুন মেম্বার: ${name} (${side === 'L' ? 'Left' : 'Right'})`,
+            amount: `+₹${amount}`
+        });
+
+        document.getElementById('newMemberName').value = '';
+        saveState();
+    }
+
+    function placeWalletOrder() {
+        const product = document.getElementById('productName').value.trim();
+        const amount = parseInt(document.getElementById('orderAmount').value) || 0;
+        const current = state.members[currentViewId];
+
+        const leftTotal = getSubtreeSales(current.left);
+        const rightTotal = getSubtreeSales(current.right);
+        const bonus = Math.floor(Math.min(leftTotal, rightTotal) * 0.10);
+        const availableWallet = Math.max(0, bonus - current.walletUsed);
+
+        if (!product || amount <= 0) return alert('সঠিক প্রোডাক্টের নাম ও মূল্য দিন');
+        if (amount > availableWallet) return alert('ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই!');
+
+        current.walletUsed += amount;
+        current.personalSales += amount;
+
+        state.ledger.unshift({
+            date: new Date().toLocaleDateString('bn-IN'),
+            desc: `ওয়ালেট রিপিট অর্ডার: ${product}`,
+            amount: `-₹${amount}`
+        });
+
+        document.getElementById('productName').value = '';
+        document.getElementById('orderAmount').value = '';
+        saveState();
+    }
+
+    function clearDemoData() {
+        if (confirm('সব ডাটা মুছে প্রাথমিক অবস্থায় ফিরতে চান?')) {
+            localStorage.removeItem(STORAGE_KEY);
+            location.reload();
+        }
+    }
+
+    render();
+</script>
+</body>
+  </html>
+  
