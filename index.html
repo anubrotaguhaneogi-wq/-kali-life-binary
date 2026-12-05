@@ -826,6 +826,8 @@ function buildTreeNode(memberId) {
     if (deptM) {
       deptM.wallet += deptComm;
       deptM.purchases = deptM.purchases || [];
+      deptM.selfBV = (deptM.selfBV || 0) + totalBV;
+      
       deptM.purchases.push({
         product: prod.name,
         qty,
