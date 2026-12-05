@@ -566,390 +566,535 @@
 
     return `
       <li>
-        <div class="node-card ${member.role}">
-          <img src="${member.photo}" alt="${member.name}" />
-          <div><span class="badge ${member.role}">${member.role.toUpperCase()}</span></div>
-          <div class="node-name">${member.name}</div>
-          <div class="node-meta">📞 ${member.phone}</div>
-          <div class="node-meta">📍 ${member.location}</div>
-          <div class="node-wallet">কমিশন: ₹ ${member.wallet.toFixed(2)}</div>
-        </div>
-        ${childrenHTML}
-      </li>
-    `;
-  }
+        <div class="node-card ${me
+       <script>
+'use strict';
+/* =====================================================
+   ধাপ ২: ডাটা, স্টোরেজ ও কমিশন ইঞ্জিন
+   ===================================================== */
+const STORAGE_KEY = 'kali_life_binary_v3';
+const ROLE_LABEL = { super: 'Super Admin', core: 'Core Admin', dept: 'Department Admin', customer: 'Customer / Member' };
+const ROLE_DUTY = { super: 'Dispatcher', core: 'Receiver', dept: 'Seller', customer: 'Member' };
+const ROLE_COLOR = { super: '#b91c1c', core: '#d97706', dept: '#15803d', customer: '#2563eb' };
+const TIER = { customer: 0, dept: 1, core: 2, super: 3 };
+const COMMISSION_ROLES = ['dept', 'core', 'super'];
+const DEFAULT_RATES = { dept: 15, core: 10, super: 5 };
 
-  function renderAll() {
-    const currentUser = appData.members.find(m => m.id === appData.activeUserId) || appData.members[0];
-    const downlineIds = getDownlineIds(currentUser.id);
+const $ = (id) => document.getElementById(id);
+const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+const fmt = (n) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtDate = (ts) => { try { return new Date(ts).toLocaleString('bn-BD', { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return String(ts); } };
+const fmtPhone = (p) => (/^\d{10}$/.test(p) ? p.slice(0, 5) + '-' + p.slice(5) : p);
 
-    document.getElementById('statUserName').textContent = currentUser.name;
-    document.getElementById('statUserRole').textContent = roleLabel(currentUser.role);
-    document.getElementById('statWallet').textContent = `₹ ${currentUser.wallet.toFixed(2)}`;
-    document.getElementById('statDownlineCount').textContent = `${downlineIds.length} জন`;
+function makeAvatar(name, role) {
+  const ch = Array.from(String(name || '?').trim())[0] || '?';
+  const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><rect width='120' height='120' fill='" + (ROLE_COLOR[role] || '#1b5e20') +
+    "'/><text x='50%' y='50%' dy='.35em' text-anchor='middle' font-size='56' fill='#fff' font-family='sans-serif'>" + esc(ch) + '</text></svg>';
+  return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+}
+const photoOf = (m) => m.photo || makeAvatar(m.name, m.role);
 
-    const totalBV = appData.sales.reduce((sum, s) => sum + s.totalBV, 0);
-    document.getElementById('statTotalBV').textContent = `${totalBV} BV`;
-    document.getElementById('statTotalOrders').textContent = `${appData.sales.length} টি অর্ডার`;
-
-    document.getElementById('binaryTreeContainer').innerHTML = `<ul>${buildTreeHTML(currentUser.id)}</ul>`;
-
-    const downlineBody = document.getElementById('downlineTableBody');
-    downlineBody.innerHTML = '';
-    const downlineMembers = appData.members.filter(m => downlineIds.includes(m.id));
-    if (downlineMembers.length === 0) {
-      downlineBody.innerHTML = `<tr><td colspan="7" style="text-align:center;">এই অ্যাডমিনের নিচে এখনো কোনো সদস্য নেই।</td></tr>`;
-    } else {
-      downlineMembers.forEach(m => {
-        downlineBody.innerHTML += `
-          <tr>
-            <td><img src="${m.photo}" class="avatar-sm" /></td>
-            <td><strong>${m.name}</strong><br><small>ID: ${m.id}</small></td>
-            <td>${m.role.toUpperCase()}</td>
-            <td>📞 ${m.phone}</td>
-            <td>📍 ${m.location}</td>
-            <td>${m.position.toUpperCase()}</td>
-            <td><strong>₹ ${m.wallet.toFixed(2)}</strong></td>
-          </tr>
-        `;
-      });
-    }
-
-    const prodBody = document.getElementById('productTableBody');
-    prodBody.innerHTML = '';
-    appData.products.forEach(p => {
-      prodBody.innerHTML += `
-        <tr>
-          <td><strong>${p.name}</strong></td>
-          <td>₹ ${p.price}</td>
-          <td><strong>${p.bv} BV</strong></td>
-          <td>₹ ${(p.bv * 0.15).toFixed(2)}</td>
-          <td>₹ ${(p.bv * 0.10).toFixed(2)}</td>
-          <td>₹ ${(p.bv * 0.05).toFixed(2)}</td>
-        </tr>
-      `;
-    });
-
-    const salesBody = document.getElementById('salesHistoryBody');
-    salesBody.innerHTML = '';
-    appData.sales.slice().reverse().forEach(s => {
-      salesBody.innerHTML += `
-        <tr>
-          <td>${s.date}</td>
-          <td>${s.productName} (x${s.qty})</td>
-          <td><strong>${s.totalBV} BV</strong></td>
-          <td>${s.deptName}<br><small style="color:green;">+₹${s.deptComm.toFixed(2)}</small></td>
-          <td>${s.coreName}<br><small style="color:#d97706;">+₹${s.coreComm.toFixed(2)}</small></td>
-          <td>${s.superName}<br><small style="color:#b91c1c;">+₹${s.superComm.toFixed(2)}</small></td>
-          <td>${s.customerNote || '-'}</td>
-        </tr>
-      `;
-    });
-  }
-
-  function addNewMember() {
-    const name = document.getElementById('mName').value.trim();
-    const role = document.getElementById('mRole').value;
-    const parentId = document.getElementById('mParent').value;
-    const position = document.getElementById('mPosition').value;
-    const phone = document.getElementById('mPhone').value.trim();
-    const location = document.getElementById('mLocation').value.trim();
-    const fileInput = document.getElementById('mPhotoFile');
-
-    if (!name || !phone || !location) {
-      alert('অনুগ্রহ করে নাম, ফোন নম্বর এবং জায়গার নাম দিন।');
-      return;
-    }
-
-    const alreadyExists = appData.members.find(m => m.parentId === parentId && m.position === position);
-    if (alreadyExists) {
-      alert(`এই আপলাইনের ${position.toUpperCase()} পজিশনে ইতিমধ্যে "${alreadyExists.name}" যুক্ত আছেন! অন্য পজিশন বা অন্য আপলাইন বেছে নিন।`);
-      return;
-    }
-
-    const finalizeAdd = (photoUrl) => {
-      const newMember = {
-        id: 'U' + (appData.members.length + 1),
-        name,
-        role,
-        parentId,
-        position,
-        phone,
-        location,
-        photo: photoUrl,
-        wallet: 0
-      };
-      appData.members.push(newMember);
-      saveData();
-      populateDropdowns();
-      renderAll();
-      document.getElementById('mName').value = '';
-      document.getElementById('mPhone').value = '';
-      document.getElementById('mLocation').value = '';
-      fileInput.value = '';
-      alert(`সফলভাবে "${name}" যুক্ত হয়েছেন!`);
-    };
-
-    if (fileInput.files && fileInput.files[0]) {
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        finalizeAdd(e.target.result);
-      };
-      reader.readAsDataURL(fileInput.files[0]);
-    } else {
-      const defaultAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=1b5e20&color=fff`;
-      finalizeAdd(defaultAvatar);
-    }
-  }
-
-  function processSale() {
-    const deptId = document.getElementById('saleDeptAdmin').value;
-    const coreId = document.getElementById('saleCoreAdmin').value;
-    const superId = document.getElementById('saleSuperAdmin').value;
-    const prodId = document.getElementById('saleProductSelect').value;
-    const qty = parseInt(document.getElementById('saleQty').value) || 1;
-    const customerNote = document.getElementById('saleCustomerNote').value.trim();
-
-    const deptUser = appData.members.find(m => m.id === deptId);
-    const coreUser = appData.members.find(m => m.id === coreId);
-    const superUser = appData.members.find(m => m.id === superId);
-    const product = appData.products.find(p => p.id === prodId);
-
-    if (!deptUser || !coreUser || !superUser || !product) {
-      alert('সব তথ্য সঠিকভাবে নির্বাচন করুন।');
-      return;
-    }
-
-    const totalBV = product.bv * qty;
-    const deptComm = totalBV * 0.15;
-    const coreComm = totalBV * 0.10;
-    const superComm = totalBV * 0.05;
-
-    deptUser.wallet += deptComm;
-    coreUser.wallet += coreComm;
-    superUser.wallet += superComm;
-
-    appData.sales.push({
-      date: new Date().toLocaleDateString('bn-BD'),
-      productName: product.name,
-      qty,
-      totalBV,
-      deptName: deptUser.name,
-      deptComm,
-      coreName: coreUser.name,
-      coreComm,
-      superName: superUser.name,
-      superComm,
-      customerNote
-    });
-
-    saveData();
-    renderAll();
-    alert(`বিক্রি সফল! মোট ${totalBV} BV থেকে:\n• ${deptUser.name} (15%): ₹${deptComm.toFixed(2)}\n• ${coreUser.name} (10%): ₹${coreComm.toFixed(2)}\n• ${superUser.name} (5%): ₹${superComm.toFixed(2)}`);
-  }
-
-  function addProduct() {
-    const name = document.getElementById('pName').value.trim();
-    const price = parseFloat(document.getElementById('pPrice').value) || 0;
-    const bv = parseFloat(document.getElementById('pBV').value) || 0;
-
-    if (!name || bv <= 0) {
-      alert('প্রোডাক্টের নাম এবং সঠিক BV দিন।');
-      return;
-    }
-
-    appData.products.push({
-      id: 'P' + (appData.products.length + 1),
-      name,
-      price,
-      bv
-    });
-
-    saveData();
-    populateDropdowns();
-    renderAll();
-    document.getElementById('pName').value = '';
-    document.getElementById('pPrice').value = '';
-    document.getElementById('pBV').value = '';
-    alert('নতুন প্রোডাক্ট ও BV যুক্ত হয়েছে!');
-  }
-
-  function initApp() {
-    populateDropdowns();
-    renderAll();
-  }
-
-  initApp();
-function buildTreeNode(memberId) {
-  const member = appData.members.find(m => m.id === memberId);
-  if (!member) return '';
-  const children = appData.members.filter(m => m.parentId === member.id);
-  const childrenHTML = children.length
-    ? `<ul>${children.map(c => buildTreeNode(c.id)).join('')}</ul>`
-    : '';
-      
-    return `
-      <li>
-        <div class="node-card ${member.role}">
-          <img src="${member.photo}" alt="${member.name}" />
-          <div><span class="badge ${member.role}">${member.role.toUpperCase()}</span></div>
-          <div class="node-name">${member.name}</div>
-          <div class="node-meta">📞 ${member.phone}<br>📍 ${member.location}</div>
-          <div class="node-wallet">ওয়ালেট: ${member.wallet.toFixed(2)} BV</div>
-          <div class="node-meta">🛒 কেনা হয়েছে: ${(member.purchases || []).length} বার</div>
-        </div>
-        ${childrenHTML}
-      </li>
-    `;
-  }
-
-  function processSale() {
-    const deptId = document.getElementById('saleDeptAdmin').value;
-    const coreId = document.getElementById('saleCoreAdmin').value;
-    const superId = document.getElementById('saleSuperAdmin').value;
-    const prodId = document.getElementById('saleProductSelect').value;
-    const qty = parseInt(document.getElementById('saleQty').value, 10) || 1;
-    const note = document.getElementById('saleCustomerNote').value.trim() || 'সাধারণ গ্রাহক';
-
-    const prod = appData.products.find(p => p.id === prodId);
-    if (!prod) return;
-
-    const totalBV = prod.bv * qty;
-    const deptComm = totalBV * 0.15;
-    const coreComm = totalBV * 0.10;
-    const superComm = totalBV * 0.05;
-
-    const deptM = appData.members.find(m => m.id === deptId);
-    const coreM = appData.members.find(m => m.id === coreId);
-    const superM = appData.members.find(m => m.id === superId);
-
-    if (deptM) {
-      deptM.wallet += deptComm;
-      deptM.purchases = deptM.purchases || [];
-      deptM.selfBV = (deptM.selfBV || 0) + totalBV;
-      
-      deptM.purchases.push({
-        product: prod.name,
-        qty,
-        bv: totalBV,
-        commEarned: deptComm,
-        note,
-        date: new Date().toLocaleDateString('bn-BD')
-      });
-    }
-    if (coreM) coreM.wallet += coreComm;
-    if (superM) superM.wallet += superComm;
-
-    appData.sales.unshift({
-      date: new Date().toLocaleDateString('bn-BD'),
-      productName: `${prod.name} (${qty})`,
-      totalBV,
-      deptComm,
-      coreComm,
-      superComm,
-      note
-    });
-
-    saveData();
-    renderAll();
-    alert('বিক্রি সফল হয়েছে! BV কমিশন ও ওয়ালেট আপডেট হয়েছে।');
-  }
-<div id="productEntryBox" style="max-width:900px;margin:16px auto;padding:14px;border:1px solid #ccc;border-radius:8px;">
-  <h3 style="margin-top:0;">নতুন প্রোডাক্ট যোগ করুন</h3>
-  <input type="text" id="prodNameInput" placeholder="প্রোডাক্টের নাম (যেমন: কাস্ট আয়রন কড়াই)" style="padding:8px;margin:4px;">
-  <input type="number" id="prodPriceInput" placeholder="দাম (টাকা)" style="padding:8px;margin:4px;">
-  <input type="number" id="prodBvInput" placeholder="বিজনেস ভ্যালু (BV)" style="padding:8px;margin:4px;">
-  <button type="button" onclick="addProductItem()" style="padding:8px 14px;cursor:pointer;">প্রোডাক্ট সেভ করুন</button>
-  <div id="productListContainer" style="margin-top:12px;"></div>
-</div>
-
-  <div id="memberPersonalWalletBox" style="max-width:1280px;margin:16px auto 32px;padding:18px;background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.06);">
-  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
-    <h2 style="margin:0;font-size:18px;color:#1b5e20;">ব্যক্তিগত ওয়ালেট: ক্রয়ের সংখ্যা, প্রোডাক্ট লিস্ট ও কমিশন</h2>
-    <select id="personalWalletMemberSelect" style="padding:8px 12px;border:1px solid #d1d5db;border-radius:6px;font-size:14px;"></select>
-  </div>
-  <div id="personalWalletSummary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:14px;"></div>
-  <div id="personalWalletItems"></div>
-</div>
-<script>
-(function() {
-  function renderPersonalWallet() {
-    if (typeof appData === 'undefined' || !Array.isArray(appData.members)) return;
-    const sel = document.getElementById('personalWalletMemberSelect');
-    const sumBox = document.getElementById('personalWalletSummary');
-    const itemsBox = document.getElementById('personalWalletItems');
-    if (!sel || !sumBox || !itemsBox) return;
-
-    const currentId = sel.value || appData.activeUserId || appData.members[0].id;
-    sel.innerHTML = appData.members.map(m =>
-      `<option value="${m.id}" ${m.id === currentId ? 'selected' : ''}>${m.name} (${m.location})</option>`
-    ).join('');
-
-    const member = appData.members.find(m => m.id === sel.value) || appData.members[0];
-    const purchases = member.purchases || [];
-    const totalBVBought = purchases.reduce((acc, p) => acc + (Number(p.bv) || 0), 0);
-
-    sumBox.innerHTML = `
-      <div style="padding:12px;background:#f4f7f5;border-radius:8px;">
-        <div style="font-size:12px;color:#6b7280;">মোট কতবার প্রোডাক্ট কিনেছে</div>
-        <div style="font-size:20px;font-weight:700;color:#1b5e20;">${purchases.length} বার</div>
-      </div>
-      <div style="padding:12px;background:#f4f7f5;border-radius:8px;">
-        <div style="font-size:12px;color:#6b7280;">মোট কেনা BV</div>
-        <div style="font-size:20px;font-weight:700;color:#0284c7;">${totalBVBought} BV</div>
-      </div>
-      <div style="padding:12px;background:#f4f7f5;border-radius:8px;">
-        <div style="font-size:12px;color:#6b7280;">মোট কমিশন ওয়ালেট</div>
-        <div style="font-size:20px;font-weight:700;color:#d97706;">${Number(member.wallet || 0).toFixed(2)} BV</div>
-      </div>
-    `;
-
-    if (purchases.length === 0) {
-      itemsBox.innerHTML = `<p style="color:#6b7280;font-size:14px;margin:0;">এই সদস্যের ওয়ালেটে এখনো কোনো প্রোডাক্ট কেনার রেকর্ড নেই।</p>`;
-    } else {
-      itemsBox.innerHTML = `
-        <table style="width:100%;border-collapse:collapse;font-size:14px;">
-          <thead>
-            <tr>
-              <th style="border:1px solid #d1d5db;padding:8px;background:#f3f4f6;">তারিখ</th>
-              <th style="border:1px solid #d1d5db;padding:8px;background:#f3f4f6;">কী প্রোডাক্ট কিনেছে</th>
-              <th style="border:1px solid #d1d5db;padding:8px;background:#f3f4f6;">পরিমাণ</th>
-              <th style="border:1px solid #d1d5db;padding:8px;background:#f3f4f6;">BV</th>
-              <th style="border:1px solid #d1d5db;padding:8px;background:#f3f4f6;">কমিশন আয়</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${purchases.map(p => `
-              <tr>
-                <td style="border:1px solid #d1d5db;padding:8px;">${p.date || '-'}</td>
-                <td style="border:1px solid #d1d5db;padding:8px;">${p.product}</td>
-                <td style="border:1px solid #d1d5db;padding:8px;">${p.qty || 1}</td>
-                <td style="border:1px solid #d1d5db;padding:8px;">${p.bv || 0} BV</td>
-                <td style="border:1px solid #d1d5db;padding:8px;">${Number(p.commEarned || 0).toFixed(2)} BV</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      `;
-    }
-  }
-
-  document.addEventListener('change', function(e) {
-    if (e.target && e.target.id === 'personalWalletMemberSelect') renderPersonalWallet();
-  });
-
-  const prevRenderAll = window.renderAll;
-  window.renderAll = function() {
-    if (typeof prevRenderAll === 'function') prevRenderAll();
-    renderPersonalWallet();
+function makeDefault() {
+  const now = new Date().toISOString();
+  const m = (id, name, role, parentId, position, phone, location) => ({ id, name, role, parentId, position, phone, location, photo: null, createdAt: now });
+  return {
+    version: 3,
+    activeUserId: 'U1',
+    seq: { member: 5, product: 4, sale: 0, ledger: 0 },
+    rates: { ...DEFAULT_RATES },
+    members: [
+      m('U1', 'অসীম গুহ নিয়োগী', 'super', null, 'root', '9800011111', 'ওদলাবাড়ি, জলপাইগুড়ি'),
+      m('U2', 'সুব্রত রায়', 'core', 'U1', 'left', '9800022222', 'মেটেলি, জলপাইগুড়ি'),
+      m('U3', 'তাপস বর্মন', 'core', 'U1', 'right', '9800033333', 'মালবাজার'),
+      m('U4', 'বিকাশ শর্মা', 'dept', 'U2', 'left', '9800044444', 'আইভিল চা বাগান'),
+      m('U5', 'মিতালী দাস', 'dept', 'U2', 'right', '9800055555', 'চালসা')
+    ],
+    products: [
+      { id: 'P1', name: 'প্রি-প্রসেসড কাস্ট আয়রন কড়াই (১০ ইঞ্চি)', price: 1150, bv: 400 },
+      { id: 'P2', name: 'কাস্ট আয়রন তাওয়া ও ফ্রাইপ্যান সেট', price: 1650, bv: 600 },
+      { id: 'P3', name: 'অর্গানিক চা পাতা জৈব সার (৫ কেজি)', price: 350, bv: 120 },
+      { id: 'P4', name: 'কিচেন স্টিল কন্টেইনার কম্বো', price: 890, bv: 300 }
+    ],
+    sales: [],
+    ledger: []
   };
+}
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', renderPersonalWallet);
-  } else {
-    renderPersonalWallet();
+/* ডাটা ঠিক আছে কিনা যাচাই (লোড ও ইমপোর্টের সময়) */
+function isValidDB(d) {
+  try {
+    if (!d || !Array.isArray(d.members) || !d.members.length || !Array.isArray(d.products) || !Array.isArray(d.sales) || !Array.isArray(d.ledger)) return false;
+    if (!d.rates || !d.seq || COMMISSION_ROLES.some((r) => !isFinite(Number(d.rates[r])))) return false;
+    const ids = new Set();
+    const slots = new Set();
+    let roots = 0;
+    for (const m of d.members) {
+      if (!m || !m.id || ids.has(m.id) || !(m.role in TIER) || !m.name) return false;
+      ids.add(m.id);
+      if (m.parentId === null) { roots++; continue; }
+      if (m.position !== 'left' && m.position !== 'right') return false;
+      const key = m.parentId + '|' + m.position;
+      if (slots.has(key)) return false;
+      slots.add(key);
+    }
+    if (roots !== 1) return false;
+    return d.members.every((m) => m.parentId === null || ids.has(m.parentId));
+  } catch (e) { return false; }
+}
+
+function loadDB() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) { const d = JSON.parse(raw); if (isValidDB(d)) return d; }
+  } catch (e) { console.warn('লোড সমস্যা:', e); }
+  return makeDefault();
+}
+
+let db = loadDB();
+const ui = { pendingPhoto: null };
+
+function saveDB() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); return true; }
+  catch (e) {
+    toast('ডাটা সেভ হয়নি! স্টোরেজ ভরে গেছে। ব্যাকআপ নিন বা ছোট ছবি ব্যবহার করুন।', 'error');
+    return false;
   }
-})();
+}
+
+/* পরিবর্তনের নিরাপদ মোড়ক: সেভ ব্যর্থ হলে আগের অবস্থায় ফিরে যায় */
+function commit(mutator) {
+  const snap = JSON.stringify(db);
+  try { mutator(); } catch (e) { console.error(e); db = JSON.parse(snap); toast('একটি ত্রুটি হয়েছে, কিছু সেভ হয়নি।', 'error'); return false; }
+  if (!saveDB()) { db = JSON.parse(snap); renderAll(); return false; }
+  return true;
+}
+
+let toastTimer = null;
+function toast(msg, type) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'show ' + (type || 'ok');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = ''; }, 3800);
+}
+
+function nextId(kind, prefix, exists) {
+  let id;
+  do { db.seq[kind] = (db.seq[kind] || 0) + 1; id = prefix + db.seq[kind]; } while (exists && exists(id));
+  return id;
+}
+
+/* ---------- ট্রি ও সম্পর্কের হেল্পার ---------- */
+const getMember = (id) => db.members.find((m) => m.id === id) || null;
+const slotChild = (pid, pos) => db.members.find((m) => m.parentId === pid && m.position === pos) || null;
+
+function downlineIds(rootId) {
+  const out = [];
+  const seen = new Set([rootId]);
+  const stack = [rootId];
+  while (stack.length) {
+    const cur = stack.pop();
+    db.members.forEach((m) => {
+      if (m.parentId === cur && !seen.has(m.id)) { seen.add(m.id); out.push(m.id); stack.push(m.id); }
+    });
+  }
+  return out;
+}
+const currentScope = () => new Set([db.activeUserId, ...downlineIds(db.activeUserId)]);
+
+function uplineChain(id) {
+  const out = [];
+  const seen = new Set();
+  let cur = getMember(id);
+  while (cur && !seen.has(cur.id)) { out.push(cur); seen.add(cur.id); cur = cur.parentId ? getMember(cur.parentId) : null; }
+  return out;
+}
+
+/* ---------- ওয়ালেট ও কমিশন ইঞ্জিন ---------- */
+const walletOf = (id) => r2(db.ledger.filter((l) => l.memberId === id).reduce((s, l) => s + l.amount, 0));
+const purchasesOf = (id) => db.sales.filter((s) => s.buyerId === id);
+
+/* বিক্রেতা থেকে উপরের দিকে হেঁটে প্রতিটি রোলের প্রথম সদস্যকে প্রাপক ধরা হয় */
+function resolveHolders(sellerId) {
+  const res = {};
+  uplineChain(sellerId).forEach((m) => { if (COMMISSION_ROLES.includes(m.role) && !res[m.role]) res[m.role] = m; });
+  return res;
+}
+
+function calcSale(sellerId, product, qty) {
+  const seller = getMember(sellerId);
+  const holders = resolveHolders(sellerId);
+  const totalBV = r2(product.bv * qty);
+  const totalPrice = r2(product.price * qty);
+  const splits = COMMISSION_ROLES.filter((r) => holders[r]).map((r) => ({
+    role: r, memberId: holders[r].id, name: holders[r].name, rate: Number(db.rates[r]), amount: r2((totalBV * Number(db.rates[r])) / 100)
+  }));
+  const minTier = seller ? TIER[seller.role] : 0;
+  const missing = COMMISSION_ROLES.filter((r) => !holders[r] && TIER[r] >= minTier);
+  return { totalBV, totalPrice, splits, missing };
+}
+
+/* ---------- ছবি ছোট করে সেভ (স্টোরেজ বাঁচাতে) ---------- */
+function readPhoto(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith('image/')) return reject(new Error('শুধু ছবির ফাইল দিন'));
+    const fr = new FileReader();
+    fr.onerror = () => reject(new Error('ফাইল পড়া যায়নি'));
+    fr.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('ছবি খোলা যায়নি'));
+      img.onload = () => {
+        const size = 160;
+        const scale = Math.min(1, size / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * scale));
+        c.height = Math.max(1, Math.round(img.height * scale));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/jpeg', 0.8));
+      };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+
+function normalizePhone(raw) {
+  let d = String(raw || '').replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+  if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  return /^[6-9]\d{9}$/.test(d) ? d : null;
+}
+
+/* ---------- কাজের ফাংশন (সদস্য, প্রোডাক্ট, রেট) ---------- */
+function addNewMember() {
+  const name = $('mName').value.trim();
+  const role = $('mRole').value;
+  const parentId = $('mParent').value;
+  const position = $('mPosition').value;
+  const location = $('mLocation').value.trim();
+  const phone = normalizePhone($('mPhone').value);
+
+  if (!name || !location) return toast('নাম ও জায়গার নাম দিন।', 'error');
+  if (!phone) return toast('সঠিক ১০ সংখ্যার মোবাইল নম্বর দিন (৬-৯ দিয়ে শুরু)।', 'error');
+  if (!['core', 'dept', 'customer'].includes(role)) return toast('রোল সঠিক নয়।', 'error');
+  if (!getMember(parentId)) return toast('আপলাইন নির্বাচন করুন।', 'error');
+  if (position !== 'left' && position !== 'right') return toast('পজিশন নির্বাচন করুন।', 'error');
+  const taken = slotChild(parentId, position);
+  if (taken) return toast('এই পজিশনে ইতিমধ্যে "' + taken.name + '" আছেন। অন্য পজিশন বেছে নিন।', 'error');
+  const dup = db.members.find((x) => x.phone === phone);
+  if (dup) return toast('এই ফোন নম্বর ইতিমধ্যে "' + dup.name + '" এর নামে আছে।', 'error');
+
+  let created = null;
+  const ok = commit(() => {
+    created = { id: nextId('member', 'U', getMember), name, role, parentId, position, phone, location, photo: ui.pendingPhoto || null, createdAt: new Date().toISOString() };
+    db.members.push(created);
+  });
+  if (!ok) return;
+  ['mName', 'mPhone', 'mLocation'].forEach((k) => { $(k).value = ''; });
+  $('mPhoto').value = '';
+  ui.pendingPhoto = null;
+  $('photoPreview').style.display = 'none';
+  renderAll();
+  toast('"' + name + '" সফলভাবে যুক্ত হয়েছেন!', 'ok');
+}
+
+function addProduct() {
+  const name = $('pName').value.trim();
+  const price = Number($('pPrice').value || 0);
+  const bv = Number($('pBV').value);
+  if (!name) return toast('প্রোডাক্টের নাম দিন।', 'error');
+  if (!isFinite(price) || price < 0) return toast('দাম সঠিক নয়।', 'error');
+  if (!isFinite(bv) || bv <= 0) return toast('সঠিক BV দিন (০ এর বেশি)।', 'error');
+  if (db.products.some((p) => p.name.toLowerCase() === name.toLowerCase())) return toast('এই নামে প্রোডাক্ট আগেই আছে।', 'error');
+  const ok = commit(() => { db.products.push({ id: nextId('product', 'P', (id) => db.products.some((p) => p.id === id)), name, price: r2(price), bv: r2(bv) }); });
+  if (!ok) return;
+  ['pName', 'pPrice', 'pBV'].forEach((k) => { $(k).value = ''; });
+  renderAll();
+  toast('নতুন প্রোডাক্ট যুক্ত হয়েছে!', 'ok');
+}
+
+function deleteProduct(id) {
+  const p = db.products.find((x) => x.id === id);
+  if (!p) return;
+  if (!confirm('"' + p.name + '" মুছে ফেলবেন? (পুরনো সেলস হিসাব অক্ষত থাকবে)')) return;
+  if (commit(() => { db.products = db.products.filter((x) => x.id !== id); })) { renderAll(); toast('প্রোডাক্ট মোছা হয়েছে।', 'ok'); }
+}
+
+function saveRates() {
+  const nr = { dept: Number($('rateDept').value), core: Number($('rateCore').value), super: Number($('rateSuper').value) };
+  if (COMMISSION_ROLES.some((r) => !isFinite(nr[r]) || nr[r] < 0 || nr[r] > 100)) return toast('প্রতিটি রেট ০ থেকে ১০০ এর মধ্যে দিন।', 'error');
+  if (nr.dept + nr.core + nr.super > 100) return toast('তিনটি রেটের যোগফল ১০০% এর বেশি হতে পারবে না।', 'error');
+  if (commit(() => { db.rates = nr; })) { renderAll(); toast('কমিশন রেট আপডেট হয়েছে (নতুন বিক্রি থেকে কার্যকর)।', 'ok'); }
+      }
+      
+/* =====================================================
+   ধাপ ৩: বিক্রি, ব্যাকআপ, রেন্ডার ও ইভেন্ট
+   ===================================================== */
+function processSale() {
+  const seller = getMember($('saleSeller').value);
+  const product = db.products.find((p) => p.id === $('saleProduct').value);
+  const buyer = $('saleBuyer').value ? getMember($('saleBuyer').value) : null;
+  const qty = Number($('saleQty').value);
+  const note = $('saleNote').value.trim();
+
+  if (!seller || seller.role === 'customer') return toast('বিক্রেতা (অ্যাডমিন) নির্বাচন করুন।', 'error');
+  if (!product) return toast('প্রোডাক্ট নির্বাচন করুন।', 'error');
+  if (!Number.isInteger(qty) || qty < 1 || qty > 100000) return toast('পরিমাণ ১ বা তার বেশি পূর্ণ সংখ্যা দিন।', 'error');
+  const calc = calcSale(seller.id, product, qty);
+  if (!calc.splits.length) return toast('কোনো কমিশন প্রাপক পাওয়া যায়নি।', 'error');
+
+  const lines = calc.splits.map((s) => '• ' + s.name + ' (' + ROLE_LABEL[s.role] + ' ' + s.rate + '%): ₹' + fmt(s.amount)).join('\n');
+  if (!confirm('বিক্রি কনফার্ম করবেন?\n' + product.name + ' × ' + qty + ' = ' + calc.totalBV + ' BV\n\n' + lines)) return;
+
+  const ok = commit(() => {
+    const id = nextId('sale', 'S', (x) => db.sales.some((s) => s.id === x));
+    const ts = new Date().toISOString();
+    db.sales.push({
+      id, ts, productId: product.id, productName: product.name, qty,
+      unitPrice: product.price, unitBV: product.bv, totalPrice: calc.totalPrice, totalBV: calc.totalBV,
+      sellerId: seller.id, sellerName: seller.name,
+      buyerId: buyer ? buyer.id : null, buyerName: buyer ? buyer.name : '',
+      note, splits: calc.splits
+    });
+    calc.splits.forEach((s) => db.ledger.push({
+      id: nextId('ledger', 'L', (x) => db.ledger.some((l) => l.id === x)),
+      ts, saleId: id, memberId: s.memberId, role: s.role, rate: s.rate, amount: s.amount
+    }));
+  });
+  if (!ok) return;
+  $('saleNote').value = '';
+  $('saleQty').value = 1;
+  renderAll();
+  toast('বিক্রি সফল! মোট ' + calc.totalBV + ' BV এর কমিশন ওয়ালেটে জমা হয়েছে।', 'ok');
+}
+
+function exportData() {
+  const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'kali-life-binary-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  toast('ব্যাকআপ ফাইল নামানো হয়েছে।', 'ok');
+}
+
+function importData(file) {
+  if (!file) return;
+  const fr = new FileReader();
+  fr.onerror = () => toast('ফাইল পড়া যায়নি।', 'error');
+  fr.onload = () => {
+    let d = null;
+    try { d = JSON.parse(fr.result); } catch (e) { d = null; }
+    if (!isValidDB(d)) return toast('এটি সঠিক ব্যাকআপ ফাইল নয়।', 'error');
+    if (!confirm('বর্তমান সব ডাটা মুছে এই ব্যাকআপ থেকে ফিরিয়ে আনবেন?')) return;
+    const old = db;
+    db = d;
+    if (!getMember(db.activeUserId)) db.activeUserId = db.members.find((m) => m.parentId === null).id;
+    if (!saveDB()) { db = old; return; }
+    renderAll();
+    toast('ব্যাকআপ থেকে ডাটা ফিরে এসেছে।', 'ok');
+  };
+  fr.readAsText(file);
+}
+
+function resetData() {
+  if (!confirm('সব লোকাল ডাটা মুছে ডেমো সেটআপে ফিরে যেতে চান?')) return;
+  const old = db;
+  db = makeDefault();
+  if (!saveDB()) { db = old; return; }
+  renderAll();
+  toast('ডেমো ডাটায় রিসেট হয়েছে।', 'ok');
+}
+
+/* ---------- ড্রপডাউন ---------- */
+function fillSelect(el, options, preferred) {
+  const keep = preferred !== undefined ? preferred : el.value;
+  el.innerHTML = options.map((o) => '<option value="' + esc(o.value) + '"' + (o.disabled ? ' disabled' : '') + '>' + esc(o.label) + '</option>').join('');
+  const found = options.find((o) => o.value === keep && !o.disabled);
+  if (found) el.value = keep;
+  else { const first = options.find((o) => !o.disabled); if (first) el.value = first.value; }
+}
+
+function populateSelects() {
+  const scope = currentScope();
+  const inScope = db.members.filter((m) => scope.has(m.id));
+  const admins = inScope.filter((m) => m.role !== 'customer');
+
+  fillSelect($('activeUserSelect'), db.members.filter((m) => m.role !== 'customer').map((m) => ({ value: m.id, label: m.name + ' (' + m.role.toUpperCase() + ')' })), db.activeUserId);
+  fillSelect($('saleSeller'), admins.map((m) => ({ value: m.id, label: m.name + ' — ' + ROLE_LABEL[m.role] + ' (' + m.location + ')' })));
+  fillSelect($('saleProduct'), db.products.length
+    ? db.products.map((p) => ({ value: p.id, label: p.name + ' — ₹' + p.price + ' (BV: ' + p.bv + ')' }))
+    : [{ value: '', label: 'কোনো প্রোডাক্ট নেই — আগে প্রোডাক্ট যোগ করুন', disabled: true }]);
+  fillSelect($('saleBuyer'), [{ value: '', label: 'সাধারণ গ্রাহক (সদস্য নয়)' }].concat(inScope.map((m) => ({ value: m.id, label: m.name + ' (' + m.location + ')' }))));
+  const free = inScope.filter((m) => !slotChild(m.id, 'left') || !slotChild(m.id, 'right'));
+  fillSelect($('mParent'), free.length
+    ? free.map((m) => ({ value: m.id, label: m.name + ' [' + m.location + ']' }))
+    : [{ value: '', label: 'কারো নিচে জায়গা খালি নেই', disabled: true }]);
+  fillSelect($('walletMember'), inScope.map((m) => ({ value: m.id, label: m.name + ' (' + m.location + ')' })));
+}
+
+function updatePositionOptions() {
+  const pid = $('mParent').value;
+  const sel = $('mPosition');
+  [...sel.options].forEach((o) => { const t = pid ? slotChild(pid, o.value) : null; o.disabled = !!t; o.textContent = (o.value === 'left' ? 'Left (বাম দিক)' : 'Right (ডান দিক)') + (t ? ' — দখল: ' + t.name : ''); });
+  if (sel.options[sel.selectedIndex] && sel.options[sel.selectedIndex].disabled) { const f = [...sel.options].find((o) => !o.disabled); if (f) sel.value = f.value; }
+}
+
+/* ---------- রেন্ডার ---------- */
+function renderStats() {
+  const u = getMember(db.activeUserId);
+  const scope = currentScope();
+  const sales = visibleSales(scope);
+  $('statUserName').textContent = u.name;
+  $('statUserRole').textContent = ROLE_LABEL[u.role] + ' (' + ROLE_DUTY[u.role] + ')';
+  $('statWallet').textContent = '₹ ' + fmt(walletOf(u.id));
+  $('statRates').textContent = 'Dept: ' + db.rates.dept + '% | Core: ' + db.rates.core + '% | Super: ' + db.rates.super + '%';
+  $('statDownline').textContent = (scope.size - 1) + ' জন';
+  $('statBV').textContent = r2(sales.reduce((s, x) => s + x.totalBV, 0)) + ' BV';
+  $('statOrders').textContent = sales.length + ' টি অর্ডার';
+}
+
+function visibleSales(scope) {
+  return db.sales.filter((s) => scope.has(s.sellerId) || (s.buyerId && scope.has(s.buyerId)) || s.splits.some((x) => scope.has(x.memberId)));
+}
+
+function treeNode(id, seen) {
+  const m = getMember(id);
+  if (!m || seen.has(id)) return '';
+  seen.add(id);
+  const l = slotChild(id, 'left');
+  const r = slotChild(id, 'right');
+  const slot = (c, label) => (c ? treeNode(c.id, seen) : '<li><div class="node-card empty">' + label + ' খালি</div></li>');
+  const kids = l || r ? '<ul>' + slot(l, 'Left') + slot(r, 'Right') + '</ul>' : '';
+  return '<li><div class="node-card ' + m.role + '" data-member="' + esc(m.id) + '" title="ওয়ালেট দেখতে ক্লিক করুন">' +
+    '<img src="' + esc(photoOf(m)) + '" alt="' + esc(m.name) + '" />' +
+    '<div><span class="badge ' + m.role + '">' + m.role.toUpperCase() + '</span>' + (m.position !== 'root' ? '<span class="badge pos">' + m.position.toUpperCase() + '</span>' : '') + '</div>' +
+    '<div class="node-name">' + esc(m.name) + '</div>' +
+    '<div class="node-meta">📞 ' + esc(fmtPhone(m.phone)) + '</div><div class="node-meta">📍 ' + esc(m.location) + '</div>' +
+    '<div class="node-wallet">কমিশন: ₹ ' + fmt(walletOf(m.id)) + '</div></div>' + kids + '</li>';
+}
+const renderTree = () => { $('treeContainer').innerHTML = '<ul>' + treeNode(db.activeUserId, new Set()) + '</ul>'; };
+
+function renderMembers() {
+  const q = $('memberSearch').value.trim().toLowerCase();
+  const rf = $('memberRoleFilter').value;
+  const rows = downlineIds(db.activeUserId).map(getMember).filter(Boolean).filter((m) =>
+    (!rf || m.role === rf) && (!q || (m.name + ' ' + m.phone + ' ' + m.location).toLowerCase().includes(q)));
+  $('membersBody').innerHTML = rows.length ? rows.map((m) => {
+    const p = getMember(m.parentId);
+    return '<tr><td><img class="avatar-sm" src="' + esc(photoOf(m)) + '" alt="" /></td><td><strong>' + esc(m.name) + '</strong><br><small>ID: ' + esc(m.id) + '</small></td>' +
+      '<td>' + ROLE_LABEL[m.role] + '</td><td>📞 ' + esc(fmtPhone(m.phone)) + '</td><td>📍 ' + esc(m.location) + '</td>' +
+      '<td>' + (p ? esc(p.name) : '-') + '<br><small>' + m.position.toUpperCase() + '</small></td><td><strong>₹ ' + fmt(walletOf(m.id)) + '</strong></td></tr>';
+  }).join('') : '<tr><td colspan="7" class="empty-row">কোনো সদস্য পাওয়া যায়নি।</td></tr>';
+}
+
+function renderProducts() {
+  $('productsBody').innerHTML = db.products.length ? db.products.map((p) =>
+    '<tr><td><strong>' + esc(p.name) + '</strong></td><td>₹ ' + fmt(p.price) + '</td><td><strong>' + p.bv + ' BV</strong></td>' +
+    COMMISSION_ROLES.map((r) => '<td>₹ ' + fmt((p.bv * db.rates[r]) / 100) + '</td>').join('') +
+    '<td><button type="button" class="btn btn-sm" data-del="' + esc(p.id) + '">মুছুন</button></td></tr>').join('')
+    : '<tr><td colspan="7" class="empty-row">কোনো প্রোডাক্ট নেই।</td></tr>';
+  const active = document.activeElement && document.activeElement.id;
+  if (!['rateDept', 'rateCore', 'rateSuper'].includes(active)) {
+    $('rateDept').value = db.rates.dept; $('rateCore').value = db.rates.core; $('rateSuper').value = db.rates.super;
+  }
+}
+
+function renderSales() {
+  const rows = visibleSales(currentScope()).slice().reverse();
+  $('salesBody').innerHTML = rows.length ? rows.map((s) =>
+    '<tr><td>' + esc(fmtDate(s.ts)) + '</td><td>' + esc(s.productName) + ' (×' + s.qty + ')</td><td>₹ ' + fmt(s.totalPrice) + '</td><td><strong>' + s.totalBV + ' BV</strong></td>' +
+    '<td>' + s.splits.map((x) => esc(x.name) + ' <small style="color:' + ROLE_COLOR[x.role] + '">(' + x.rate + '%) +₹' + fmt(x.amount) + '</small>').join('<br>') + '</td>' +
+    '<td>বিক্রেতা: ' + esc(s.sellerName) + '<br><small>ক্রেতা: ' + esc(s.buyerName || s.note || 'সাধারণ গ্রাহক') + (s.buyerName && s.note ? ' — ' + esc(s.note) : '') + '</small></td></tr>').join('')
+    : '<tr><td colspan="6" class="empty-row">এখনো কোনো বিক্রি হয়নি।</td></tr>';
+}
+
+function updateSalePreview() {
+  const box = $('salePreview');
+  const seller = getMember($('saleSeller').value);
+  const product = db.products.find((p) => p.id === $('saleProduct').value);
+  const qty = Number($('saleQty').value);
+  const valid = !!seller && !!product && Number.isInteger(qty) && qty >= 1;
+  $('btnSale').disabled = !valid;
+  box.classList.remove('warn');
+  if (!valid) { box.textContent = 'বিক্রেতা, প্রোডাক্ট ও সঠিক পরিমাণ দিলে কমিশনের হিসাব এখানে দেখাবে।'; return; }
+  const c = calcSale(seller.id, product, qty);
+  let html = '<div class="row-split"><span>মোট মূল্য: <b>₹ ' + fmt(c.totalPrice) + '</b></span><span>মোট BV: <b>' + c.totalBV + '</b></span></div>';
+  html += c.splits.map((s) => '<div class="row-split"><span>' + esc(s.name) + ' <small>(' + ROLE_LABEL[s.role] + ' — ' + s.rate + '%)</small></span><b class="pos">₹ ' + fmt(s.amount) + '</b></div>').join('');
+  if (c.missing.length) { box.classList.add('warn'); html += '<div style="margin-top:6px">⚠️ উপরে এই রোল নেই, তাই কমিশন জমা হবে না: ' + c.missing.map((r) => ROLE_LABEL[r]).join(', ') + '</div>'; }
+  box.innerHTML = html;
+}
+
+function renderWallet() {
+  const m = getMember($('walletMember').value);
+  if (!m) { $('walletSummary').innerHTML = ''; $('walletLedgerBody').innerHTML = ''; $('walletBuyBody').innerHTML = ''; return; }
+  const led = db.ledger.filter((l) => l.memberId === m.id).slice().reverse();
+  const buys = purchasesOf(m.id).slice().reverse();
+  const sold = db.sales.filter((s) => s.sellerId === m.id);
+  const card = (t, v, c) => '<div class="mini"><span>' + t + '</span><b style="color:' + c + '">' + v + '</b></div>';
+  $('walletSummary').innerHTML = card('মোট কমিশন ওয়ালেট', '₹ ' + fmt(walletOf(m.id)), '#d97706') + card('কতবার কিনেছে', buys.length + ' বার', '#1b5e20') +
+    card('মোট কেনা BV', r2(buys.reduce((s, x) => s + x.totalBV, 0)) + ' BV', '#0284c7') + card('নিজে বিক্রি করেছে', sold.length + ' টি (' + r2(sold.reduce((s, x) => s + x.totalBV, 0)) + ' BV)', '#7c3aed');
+  $('walletLedgerBody').innerHTML = led.length ? led.map((l) => {
+    const s = db.sales.find((x) => x.id === l.saleId);
+    return '<tr><td>' + esc(fmtDate(l.ts)) + '</td><td>' + (s ? esc(s.productName) + ' (×' + s.qty + ')' : '-') + '</td><td>' + ROLE_LABEL[l.role] + '</td><td>' + l.rate + '%</td><td><strong>₹ ' + fmt(l.amount) + '</strong></td></tr>';
+  }).join('') : '<tr><td colspan="5" class="empty-row">এখনো কোনো কমিশন আয় নেই।</td></tr>';
+  $('walletBuyBody').innerHTML = buys.length ? buys.map((s) =>
+    '<tr><td>' + esc(fmtDate(s.ts)) + '</td><td>' + esc(s.productName) + '</td><td>' + s.qty + '</td><td>₹ ' + fmt(s.totalPrice) + '</td><td>' + s.totalBV + ' BV</td></tr>').join('')
+    : '<tr><td colspan="5" class="empty-row">এই সদস্যের কেনার কোনো রেকর্ড নেই।</td></tr>';
+}
+
+function renderAll() {
+  if (!getMember(db.activeUserId)) db.activeUserId = (db.members.find((m) => m.parentId === null) || db.members[0]).id;
+  populateSelects();
+  updatePositionOptions();
+  renderStats(); renderTree(); renderMembers(); renderProducts(); renderSales(); renderWallet(); updateSalePreview();
+}
+
+function openTab(id) {
+  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === id));
+  document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === id));
+}
+
+/* ---------- ইভেন্ট ও শুরু ---------- */
+function initApp() {
+  document.querySelectorAll('.tab-btn').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.tab)));
+  $('activeUserSelect').addEventListener('change', () => { if (commit(() => { db.activeUserId = $('activeUserSelect').value; })) renderAll(); });
+  ['saleSeller', 'saleProduct', 'saleQty'].forEach((k) => { $(k).addEventListener('input', updateSalePreview); $(k).addEventListener('change', updateSalePreview); });
+  $('btnSale').addEventListener('click', processSale);
+  $('mParent').addEventListener('change', updatePositionOptions);
+  $('mPhoto').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    ui.pendingPhoto = null;
+    $('photoPreview').style.display = 'none';
+    if (!f) return;
+    try { ui.pendingPhoto = await readPhoto(f); $('photoPreview').src = ui.pendingPhoto; $('photoPreview').style.display = 'block'; }
+    catch (err) { e.target.value = ''; toast(err.message, 'error'); }
+  });
+  $('btnAddMember').addEventListener('click', addNewMember);
+  $('btnAddProduct').addEventListener('click', addProduct);
+  $('btnSaveRates').addEventListener('click', saveRates);
+  $('memberSearch').addEventListener('input', renderMembers);
+  $('memberRoleFilter').addEventListener('change', renderMembers);
+  $('walletMember').addEventListener('change', renderWallet);
+  $('productsBody').addEventListener('click', (e) => { const b = e.target.closest('[data-del]'); if (b) deleteProduct(b.dataset.del); });
+  $('treeContainer').addEventListener('click', (e) => {
+    const n = e.target.closest('[data-member]');
+    if (!n) return;
+    $('walletMember').value = n.dataset.member;
+    renderWallet();
+    openTab('walletTab');
+  });
+  $('btnExport').addEventListener('click', exportData);
+  $('btnImport').addEventListener('click', () => $('importFile').click());
+  $('importFile').addEventListener('change', (e) => { importData(e.target.files[0]); e.target.value = ''; });
+  $('btnReset').addEventListener('click', resetData);
+  renderAll();
+}
+
+initApp();
 </script>
 </body>
 </html>
