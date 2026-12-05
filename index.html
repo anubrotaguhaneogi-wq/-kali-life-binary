@@ -847,6 +847,15 @@
     renderAll();
     alert('বিক্রি সফল হয়েছে! BV কমিশন ও ওয়ালেট আপডেট হয়েছে।');
   }
+<div id="productEntryBox" style="max-width:900px;margin:16px auto;padding:14px;border:1px solid #ccc;border-radius:8px;">
+  <h3 style="margin-top:0;">নতুন প্রোডাক্ট যোগ করুন</h3>
+  <input type="text" id="prodNameInput" placeholder="প্রোডাক্টের নাম (যেমন: কাস্ট আয়রন কড়াই)" style="padding:8px;margin:4px;">
+  <input type="number" id="prodPriceInput" placeholder="দাম (টাকা)" style="padding:8px;margin:4px;">
+  <input type="number" id="prodBvInput" placeholder="বিজনেস ভ্যালু (BV)" style="padding:8px;margin:4px;">
+  <button type="button" onclick="addProductItem()" style="padding:8px 14px;cursor:pointer;">প্রোডাক্ট সেভ করুন</button>
+  <div id="productListContainer" style="margin-top:12px;"></div>
+</div>
+
   <div id="memberPersonalWalletBox" style="max-width:1280px;margin:16px auto 32px;padding:18px;background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.06);">
   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
     <h2 style="margin:0;font-size:18px;color:#1b5e20;">ব্যক্তিগত ওয়ালেট: ক্রয়ের সংখ্যা, প্রোডাক্ট লিস্ট ও কমিশন</h2>
