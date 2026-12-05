@@ -780,7 +780,14 @@
   }
 
   initApp();
-
+function buildTreeNode(memberId) {
+  const member = appData.members.find(m => m.id === memberId);
+  if (!member) return '';
+  const children = appData.members.filter(m => m.parentId === member.id);
+  const childrenHTML = children.length
+    ? `<ul>${children.map(c => buildTreeNode(c.id)).join('')}</ul>`
+    : '';
+      
     return `
       <li>
         <div class="node-card ${member.role}">
