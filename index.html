@@ -783,3 +783,157 @@
 </script>
 </body>
 </html>
+    return `
+      <li>
+        <div class="node-card ${member.role}">
+          <img src="${member.photo}" alt="${member.name}" />
+          <div><span class="badge ${member.role}">${member.role.toUpperCase()}</span></div>
+          <div class="node-name">${member.name}</div>
+          <div class="node-meta">📞 ${member.phone}<br>📍 ${member.location}</div>
+          <div class="node-wallet">ওয়ালেট: ${member.wallet.toFixed(2)} BV</div>
+          <div class="node-meta">🛒 কেনা হয়েছে: ${(member.purchases || []).length} বার</div>
+        </div>
+        ${childrenHTML}
+      </li>
+    `;
+  }
+
+  function processSale() {
+    const deptId = document.getElementById('saleDeptAdmin').value;
+    const coreId = document.getElementById('saleCoreAdmin').value;
+    const superId = document.getElementById('saleSuperAdmin').value;
+    const prodId = document.getElementById('saleProductSelect').value;
+    const qty = parseInt(document.getElementById('saleQty').value, 10) || 1;
+    const note = document.getElementById('saleCustomerNote').value.trim() || 'সাধারণ গ্রাহক';
+
+    const prod = appData.products.find(p => p.id === prodId);
+    if (!prod) return;
+
+    const totalBV = prod.bv * qty;
+    const deptComm = totalBV * 0.15;
+    const coreComm = totalBV * 0.10;
+    const superComm = totalBV * 0.05;
+
+    const deptM = appData.members.find(m => m.id === deptId);
+    const coreM = appData.members.find(m => m.id === coreId);
+    const superM = appData.members.find(m => m.id === superId);
+
+    if (deptM) {
+      deptM.wallet += deptComm;
+      deptM.purchases = deptM.purchases || [];
+      deptM.purchases.push({
+        product: prod.name,
+        qty,
+        bv: totalBV,
+        commEarned: deptComm,
+        note,
+        date: new Date().toLocaleDateString('bn-BD')
+      });
+    }
+    if (coreM) coreM.wallet += coreComm;
+    if (superM) superM.wallet += superComm;
+
+    appData.sales.unshift({
+      date: new Date().toLocaleDateString('bn-BD'),
+      productName: `${prod.name} (${qty})`,
+      totalBV,
+      deptComm,
+      coreComm,
+      superComm,
+      note
+    });
+
+    saveData();
+    renderAll();
+    alert('বিক্রি সফল হয়েছে! BV কমিশন ও ওয়ালেট আপডেট হয়েছে।');
+  }
+  <div id="memberPersonalWalletBox" style="max-width:1280px;margin:16px auto 32px;padding:18px;background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.06);">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+    <h2 style="margin:0;font-size:18px;color:#1b5e20;">ব্যক্তিগত ওয়ালেট: ক্রয়ের সংখ্যা, প্রোডাক্ট লিস্ট ও কমিশন</h2>
+    <select id="personalWalletMemberSelect" style="padding:8px 12px;border:1px solid #d1d5db;border-radius:6px;font-size:14px;"></select>
+  </div>
+  <div id="personalWalletSummary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:14px;"></div>
+  <div id="personalWalletItems"></div>
+</div>
+<script>
+(function() {
+  function renderPersonalWallet() {
+    if (typeof appData === 'undefined' || !Array.isArray(appData.members)) return;
+    const sel = document.getElementById('personalWalletMemberSelect');
+    const sumBox = document.getElementById('personalWalletSummary');
+    const itemsBox = document.getElementById('personalWalletItems');
+    if (!sel || !sumBox || !itemsBox) return;
+
+    const currentId = sel.value || appData.activeUserId || appData.members[0].id;
+    sel.innerHTML = appData.members.map(m =>
+      `<option value="${m.id}" ${m.id === currentId ? 'selected' : ''}>${m.name} (${m.location})</option>`
+    ).join('');
+
+    const member = appData.members.find(m => m.id === sel.value) || appData.members[0];
+    const purchases = member.purchases || [];
+    const totalBVBought = purchases.reduce((acc, p) => acc + (Number(p.bv) || 0), 0);
+
+    sumBox.innerHTML = `
+      <div style="padding:12px;background:#f4f7f5;border-radius:8px;">
+        <div style="font-size:12px;color:#6b7280;">মোট কতবার প্রোডাক্ট কিনেছে</div>
+        <div style="font-size:20px;font-weight:700;color:#1b5e20;">${purchases.length} বার</div>
+      </div>
+      <div style="padding:12px;background:#f4f7f5;border-radius:8px;">
+        <div style="font-size:12px;color:#6b7280;">মোট কেনা BV</div>
+        <div style="font-size:20px;font-weight:700;color:#0284c7;">${totalBVBought} BV</div>
+      </div>
+      <div style="padding:12px;background:#f4f7f5;border-radius:8px;">
+        <div style="font-size:12px;color:#6b7280;">মোট কমিশন ওয়ালেট</div>
+        <div style="font-size:20px;font-weight:700;color:#d97706;">${Number(member.wallet || 0).toFixed(2)} BV</div>
+      </div>
+    `;
+
+    if (purchases.length === 0) {
+      itemsBox.innerHTML = `<p style="color:#6b7280;font-size:14px;margin:0;">এই সদস্যের ওয়ালেটে এখনো কোনো প্রোডাক্ট কেনার রেকর্ড নেই।</p>`;
+    } else {
+      itemsBox.innerHTML = `
+        <table style="width:100%;border-collapse:collapse;font-size:14px;">
+          <thead>
+            <tr>
+              <th style="border:1px solid #d1d5db;padding:8px;background:#f3f4f6;">তারিখ</th>
+              <th style="border:1px solid #d1d5db;padding:8px;background:#f3f4f6;">কী প্রোডাক্ট কিনেছে</th>
+              <th style="border:1px solid #d1d5db;padding:8px;background:#f3f4f6;">পরিমাণ</th>
+              <th style="border:1px solid #d1d5db;padding:8px;background:#f3f4f6;">BV</th>
+              <th style="border:1px solid #d1d5db;padding:8px;background:#f3f4f6;">কমিশন আয়</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${purchases.map(p => `
+              <tr>
+                <td style="border:1px solid #d1d5db;padding:8px;">${p.date || '-'}</td>
+                <td style="border:1px solid #d1d5db;padding:8px;">${p.product}</td>
+                <td style="border:1px solid #d1d5db;padding:8px;">${p.qty || 1}</td>
+                <td style="border:1px solid #d1d5db;padding:8px;">${p.bv || 0} BV</td>
+                <td style="border:1px solid #d1d5db;padding:8px;">${Number(p.commEarned || 0).toFixed(2)} BV</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+  }
+
+  document.addEventListener('change', function(e) {
+    if (e.target && e.target.id === 'personalWalletMemberSelect') renderPersonalWallet();
+  });
+
+  const prevRenderAll = window.renderAll;
+  window.renderAll = function() {
+    if (typeof prevRenderAll === 'function') prevRenderAll();
+    renderPersonalWallet();
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', renderPersonalWallet);
+  } else {
+    renderPersonalWallet();
+  }
+})();
+</script>
+</body>
+</html>
